@@ -44,3 +44,4 @@ data/conversations/*.json
 # Logs
 logs/
 *.log
+python/__pycache__/
