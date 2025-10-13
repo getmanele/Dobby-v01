@@ -8,19 +8,49 @@ import os
 import json
 import sqlite3
 from datetime import datetime
-from sentence_transformers import SentenceTransformer
 import numpy as np
 from typing import List, Dict, Any
+import sys
+import warnings
+
+# Suppress warnings in stdout
+warnings.filterwarnings('ignore')
+
+# Check if ML libraries are available
+try:
+    from sentence_transformers import SentenceTransformer
+    HAS_ML = True
+except ImportError:
+    HAS_ML = False
+    # Print warning to stderr, not stdout
+    print("Warning: sentence-transformers not installed. Using basic keyword matching.", file=sys.stderr)
+    print("For full AI features, run: pip install torch transformers sentence-transformers", file=sys.stderr)
 
 class DobbyMemory:
     """
-    AI Memory System with neural network embeddings
+    AI Memory System with neural network embeddings (when available)
     Stores and retrieves information with semantic understanding
+    Falls back to keyword matching if ML libraries not available
     """
     
-    def __init__(self, db_path='../data/dobby_memory.db'):
+    def __init__(self, db_path=None):
+        if db_path is None:
+            # Determine absolute path relative to this file
+            current_dir = os.path.dirname(os.path.abspath(__file__))
+            parent_dir = os.path.dirname(current_dir)
+            db_path = os.path.join(parent_dir, 'data', 'dobby_memory.db')
+        
         self.db_path = db_path
-        self.model = SentenceTransformer('all-MiniLM-L6-v2')  # Lightweight, runs locally
+        self.has_ml = HAS_ML
+        
+        # Ensure directory exists
+        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        
+        if HAS_ML:
+            self.model = SentenceTransformer('all-MiniLM-L6-v2')  # Lightweight, runs locally
+        else:
+            self.model = None
+            
         self._initialize_database()
     
     def _initialize_database(self):
@@ -33,7 +63,7 @@ class DobbyMemory:
             CREATE TABLE IF NOT EXISTS memories (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 content TEXT NOT NULL,
-                embedding BLOB NOT NULL,
+                embedding BLOB,
                 timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
                 category TEXT,
                 importance INTEGER DEFAULT 5
@@ -54,13 +84,32 @@ class DobbyMemory:
         conn.commit()
         conn.close()
     
+    def _generate_embedding(self, content: str):
+        """Generate embedding using neural network if available"""
+        if self.has_ml and self.model:
+            embedding = self.model.encode(content)
+            return embedding.tobytes()
+        return None
+    
+    def _basic_similarity(self, query: str, content: str) -> float:
+        """Basic keyword-based similarity when ML not available"""
+        query_words = set(query.lower().split())
+        content_words = set(content.lower().split())
+        
+        if not query_words or not content_words:
+            return 0.0
+            
+        intersection = query_words.intersection(content_words)
+        union = query_words.union(content_words)
+        
+        return len(intersection) / len(union) if union else 0.0
+    
     def add_memory(self, content: str, category: str = 'general', importance: int = 5):
         """
-        Add new memory with neural network embedding
+        Add new memory with neural network embedding (if available)
         """
-        # Generate embedding using neural network
-        embedding = self.model.encode(content)
-        embedding_blob = embedding.tobytes()
+        # Generate embedding using neural network (if available)
+        embedding_blob = self._generate_embedding(content)
         
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -71,37 +120,58 @@ class DobbyMemory:
         conn.commit()
         conn.close()
         
-        return {"status": "success", "message": "Memory stored"}
+        method = "neural network" if self.has_ml else "keyword-based"
+        return {"status": "success", "message": f"Memory stored using {method} indexing"}
     
     def search_memories(self, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
         """
-        Search memories using semantic similarity (neural network)
+        Search memories using semantic similarity (neural network) or keyword matching
         """
-        # Encode query
-        query_embedding = self.model.encode(query)
-        
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute('SELECT id, content, embedding, timestamp, category, importance FROM memories')
         
         results = []
-        for row in cursor.fetchall():
-            memory_id, content, embedding_blob, timestamp, category, importance = row
-            memory_embedding = np.frombuffer(embedding_blob, dtype=np.float32)
+        
+        if self.has_ml and self.model:
+            # Use neural network similarity
+            query_embedding = self.model.encode(query)
             
-            # Calculate cosine similarity
-            similarity = np.dot(query_embedding, memory_embedding) / (
-                np.linalg.norm(query_embedding) * np.linalg.norm(memory_embedding)
-            )
-            
-            results.append({
-                'id': memory_id,
-                'content': content,
-                'timestamp': timestamp,
-                'category': category,
-                'importance': importance,
-                'similarity': float(similarity)
-            })
+            for row in cursor.fetchall():
+                memory_id, content, embedding_blob, timestamp, category, importance = row
+                
+                if embedding_blob:
+                    memory_embedding = np.frombuffer(embedding_blob, dtype=np.float32)
+                    # Calculate cosine similarity
+                    similarity = np.dot(query_embedding, memory_embedding) / (
+                        np.linalg.norm(query_embedding) * np.linalg.norm(memory_embedding)
+                    )
+                else:
+                    # Fallback to keyword matching
+                    similarity = self._basic_similarity(query, content)
+                
+                results.append({
+                    'id': memory_id,
+                    'content': content,
+                    'timestamp': timestamp,
+                    'category': category,
+                    'importance': importance,
+                    'similarity': float(similarity)
+                })
+        else:
+            # Use basic keyword matching
+            for row in cursor.fetchall():
+                memory_id, content, embedding_blob, timestamp, category, importance = row
+                similarity = self._basic_similarity(query, content)
+                
+                results.append({
+                    'id': memory_id,
+                    'content': content,
+                    'timestamp': timestamp,
+                    'category': category,
+                    'importance': importance,
+                    'similarity': float(similarity)
+                })
         
         conn.close()
         

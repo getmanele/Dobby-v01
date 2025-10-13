@@ -28,7 +28,9 @@ function callPythonAI(command, args = []) {
       path.join(__dirname, 'python', 'dobby_ai.py'),
       command,
       ...args
-    ]);
+    ], {
+      stdio: ['pipe', 'pipe', 'pipe'] // stdin, stdout, stderr
+    });
 
     let dataString = '';
     let errorString = '';
@@ -38,18 +40,24 @@ function callPythonAI(command, args = []) {
     });
 
     pythonProcess.stderr.on('data', (data) => {
-      errorString += data.toString();
+      // Log warnings but don't include in error output
+      const msg = data.toString();
+      if (msg.includes('Warning:')) {
+        console.log('[Python Warning]', msg.trim());
+      } else {
+        errorString += msg;
+      }
     });
 
     pythonProcess.on('close', (code) => {
-      if (code !== 0) {
+      if (code !== 0 && errorString) {
         reject(new Error(errorString || `Python process exited with code ${code}`));
       } else {
         try {
           const result = JSON.parse(dataString);
           resolve(result);
         } catch (e) {
-          reject(new Error(`Failed to parse Python output: ${dataString}`));
+          reject(new Error(`Failed to parse Python output: ${dataString.substring(0, 200)}`));
         }
       }
     });
