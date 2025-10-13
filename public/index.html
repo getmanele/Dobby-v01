@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dobby AI Assistant</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #333;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 800px;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 90vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .chat-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f5f5f5;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message-content {
+            max-width: 70%;
+            padding: 12px 18px;
+            border-radius: 18px;
+            line-height: 1.4;
+        }
+
+        .message.user .message-content {
+            background: #667eea;
+            color: white;
+        }
+
+        .message.ai .message-content {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+        }
+
+        .memory-info {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 8px;
+            padding: 8px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+
+        .search-results {
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+        .search-result {
+            padding: 8px;
+            background: #e8f4f8;
+            border-radius: 8px;
+            margin-top: 5px;
+        }
+
+        .search-result a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .input-container {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-container input {
+            flex: 1;
+            padding: 12px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            font-size: 1em;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .input-container input:focus {
+            border-color: #667eea;
+        }
+
+        .input-container button {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .input-container button:hover {
+            transform: scale(1.05);
+        }
+
+        .input-container button:active {
+            transform: scale(0.95);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 10px;
+            color: #666;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .info-panel {
+            background: #f0f0f0;
+            padding: 15px;
+            margin: 10px;
+            border-radius: 10px;
+            font-size: 0.9em;
+        }
+
+        .info-panel h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .feature-list {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .feature-list li:before {
+            content: "✓ ";
+            color: #667eea;
+            font-weight: bold;
+            margin-right: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Dobby AI Assistant</h1>
+            <p>Your private neural network assistant with memory and internet access</p>
+        </div>
+
+        <div class="chat-container" id="chatContainer">
+            <div class="info-panel">
+                <h3>Welcome to Dobby!</h3>
+                <p><strong>Architecture:</strong></p>
+                <ul class="feature-list">
+                    <li><strong>Python</strong> - AI/ML processing, neural network embeddings, memory system</li>
+                    <li><strong>Node.js/JavaScript</strong> - Web interface, API server, user interaction</li>
+                </ul>
+                <p style="margin-top: 10px;"><strong>Features:</strong></p>
+                <ul class="feature-list">
+                    <li>Neural network-based semantic memory</li>
+                    <li>Privacy-focused internet search (DuckDuckGo)</li>
+                    <li>Local data storage (all your data stays on your machine)</li>
+                    <li>Learns from conversations</li>
+                </ul>
+                <p style="margin-top: 10px; color: #667eea;">Ask me anything! Try "what is machine learning" or "remember that I like Python"</p>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            <p>🧠 Thinking...</p>
+        </div>
+
+        <div class="input-container">
+            <input 
+                type="text" 
+                id="userInput" 
+                placeholder="Ask me anything or tell me something to remember..."
+                autocomplete="off"
+            />
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const chatContainer = document.getElementById('chatContainer');
+        const userInput = document.getElementById('userInput');
+        const loading = document.getElementById('loading');
+
+        // Handle Enter key
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        async function sendMessage() {
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            // Display user message
+            addMessage(message, 'user');
+            userInput.value = '';
+
+            // Show loading
+            loading.classList.add('active');
+
+            try {
+                const response = await fetch('/api/query', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ query: message })
+                });
+
+                const data = await response.json();
+                
+                // Hide loading
+                loading.classList.remove('active');
+
+                if (data.error) {
+                    addMessage('Sorry, I encountered an error: ' + data.error, 'ai');
+                    return;
+                }
+
+                // Display AI response with details
+                displayAIResponse(data);
+
+            } catch (error) {
+                loading.classList.remove('active');
+                addMessage('Sorry, I encountered an error connecting to the AI backend.', 'ai');
+                console.error('Error:', error);
+            }
+        }
+
+        function addMessage(text, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            contentDiv.textContent = text;
+            
+            messageDiv.appendChild(contentDiv);
+            chatContainer.appendChild(messageDiv);
+            
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function displayAIResponse(data) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message ai';
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            
+            // Main response
+            let responseText = data.analysis || 'I processed your query.';
+            contentDiv.innerHTML = `<p>${responseText}</p>`;
+            
+            // Add memory context if available
+            if (data.relevant_memories && data.relevant_memories.length > 0) {
+                const memoryDiv = document.createElement('div');
+                memoryDiv.className = 'memory-info';
+                memoryDiv.innerHTML = '<strong>📚 From my memory:</strong><br>';
+                data.relevant_memories.forEach(mem => {
+                    if (mem.similarity > 0.5) {
+                        memoryDiv.innerHTML += `• ${mem.content.substring(0, 100)}...<br>`;
+                    }
+                });
+                contentDiv.appendChild(memoryDiv);
+            }
+            
+            // Add search results if available
+            if (data.search_results && data.search_results.length > 0 && data.search_results[0].title) {
+                const searchDiv = document.createElement('div');
+                searchDiv.className = 'search-results';
+                searchDiv.innerHTML = '<strong>🌐 Internet sources:</strong>';
+                data.search_results.forEach(result => {
+                    const resultDiv = document.createElement('div');
+                    resultDiv.className = 'search-result';
+                    resultDiv.innerHTML = `
+                        <a href="${result.url}" target="_blank">${result.title}</a><br>
+                        <small>${result.snippet}</small>
+                    `;
+                    searchDiv.appendChild(resultDiv);
+                });
+                contentDiv.appendChild(searchDiv);
+            }
+            
+            messageDiv.appendChild(contentDiv);
+            chatContainer.appendChild(messageDiv);
+            
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // Load on startup
+        console.log('Dobby AI Interface Loaded');
+        console.log('Python backend handles AI processing');
+        console.log('Node.js handles web interface and API');
+    </script>
+</body>
+</html>

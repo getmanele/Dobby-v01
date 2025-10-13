@@ -1,0 +1,13 @@
+# Lightweight version - Install heavy ML libraries separately if needed
+# For full AI features, install: pip install torch transformers sentence-transformers
+
+# Basic dependencies
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+python-dotenv>=1.0.0
+numpy>=1.24.0
+
+# Optional: Install these for full neural network features
+# torch>=2.2.0
+# transformers>=4.35.0
+# sentence-transformers>=2.2.2
