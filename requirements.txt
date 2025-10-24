@@ -1,0 +1,6 @@
+python-telegram-bot==20.7
+python-telegram-bot[job-queue]==20.7
+APScheduler==3.10.4
+sqlalchemy==2.0.23
+python-dotenv==1.0.0
+pytz==2023.3
