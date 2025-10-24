@@ -1,0 +1,8 @@
+python-telegram-bot==20.7
+schedule==1.2.0
+sqlite3
+python-dotenv==1.0.0
+asyncio
+datetime
+pytz==2023.3
+apscheduler==3.10.4
